@@ -1,0 +1,17 @@
+meta {
+  name: 422 - city too short
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/forecast?city=a
+  body: none
+  auth: none
+}
+
+docs {
+  Expect 422 with code validation_error and the message
+  "City must be at least 2 characters long." No lookup
+  is made.
+}

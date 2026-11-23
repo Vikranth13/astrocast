@@ -76,15 +76,18 @@ Replace mock data with typed real API calls, keeping UI behaviour stable.
 - [x] Duplicate button submissions prevented. Searching for the city already being checked, in any letter case, does nothing; the search button and that city's recent-search entry are disabled while it runs.
 - [x] Friendly retry controls. A **Try again** button on every page and card that can fail for a reason worth retrying, reloading only that source. Not offered for a missing record or a rejected request.
 - [x] Backend errors never expose internal traces. The ingestion handlers no longer echo SQL, and an unreachable database is a 503 with a fixed message instead of a generic 500. See the table in `docs/api.md`.
-- [ ] Full application run from a clean setup.
-- [ ] Expected and invalid cities tested.
-- [ ] Backend-unavailable and NOAA-unavailable scenarios tested.
-- [ ] Documentation and Week 5 report.
+- [x] Full application run from a clean setup. A fresh clone with its own Compose project, following the README: install, migrations from empty, ingestion of all three products, both test suites, and every page. The README only showed the Kp ingestion command, and now shows all three.
+- [x] Expected and invalid cities tested. Fourteen searches, recorded in `docs/testing.md` and the Week 5 report. Two defects found and fixed, listed below.
+- [x] Backend-unavailable and NOAA-unavailable scenarios tested, plus Open-Meteo and the database. Each failed source is contained to its own card or section, and Try again recovers without a reload.
+- [x] Documentation and Week 5 report. `docs/week-5-report.md`, with screenshots in `docs/screenshots/week-5/`. README and `docs/testing.md` brought up to date.
 
 Fixed during Week 5, outside the listed tasks:
 
 - [x] `/geocode`, `/forecast`, and `/apod` 502 responses no longer echo upstream exception text. The APOD message had included the request URL, and with it the NASA API key. Found on Day 1, because correct error parsing would have shown that text in the UI.
 - [x] A "Clear history" option on Observe Tonight, added on request after Day 5. `DELETE /api/locations` removes every searched place and its checks; the page asks for confirmation first, with focus on Cancel.
+- [x] A one-letter city showed "Request validation failed." Every 422 message now names the field and the rule it broke, without repeating the value. Found on Day 7.
+- [x] A long city name with no spaces made the page scroll sideways, because the 404 message repeats the name. Loading, empty, and error messages now wrap anywhere, and `city` is capped at 100 characters. Found on Day 7.
+- [x] Recent searches made Observe Tonight scroll sideways on a phone. The entries are buttons, and buttons are set to one line in `App.css`. Found on Day 7, because the Day 5 checks used short sample data.
 - [x] The Dashboard keeps its city and last results when you move to another page and back. The navigation links return to the Dashboard's last address, and its cards show their cached responses at once while fresh ones load. A failed refresh shows the error instead of the cached data.
 
 ## Should
@@ -105,7 +108,7 @@ Quality improvements that must not delay required work.
 
 ## Week 8 — Must
 
-- [ ] Replace `backend/requirements.txt` with a trimmed runtime dependency list. It is currently a full `pip freeze` pinning jupyter, streamlit, scikit-learn, matplotlib, seaborn, folium, and pyarrow, none of which AstroCast imports. Left alone during Week 3 because changing it mid-week risks breaking the working virtual environment for no Week 3 benefit, but it would produce a needlessly large Docker image and slow CI.
+- [ ] Replace `backend/requirements.txt` with a trimmed runtime dependency list. It is currently a full `pip freeze` pinning jupyter, streamlit, scikit-learn, matplotlib, seaborn, folium, and pyarrow, none of which AstroCast imports. The Week 5 clean setup measured the cost: about 1 GB and five minutes, and on Windows the pinned `setuptools` fails to install under a folder path longer than about 110 characters. Left alone during Week 3 because changing it mid-week risks breaking the working virtual environment for no Week 3 benefit, but it would produce a needlessly large Docker image and slow CI.
 
 ## Later
 

@@ -1,0 +1,16 @@
+meta {
+  name: 404 - unknown city
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/forecast?city=Xyzzyqq
+  body: none
+  auth: none
+}
+
+docs {
+  Expect 404 with code not_found: "No location found
+  for city: Xyzzyqq". Nothing is saved to the history.
+}

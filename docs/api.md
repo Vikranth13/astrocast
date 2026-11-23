@@ -50,7 +50,7 @@ Codes currently in use:
 |---|---|---|
 | `bad_request` | 400 | The request is well-formed but semantically invalid, such as a reversed date range. |
 | `not_found` | 404 | The route or the requested record does not exist. |
-| `validation_error` | 422 | A query parameter failed validation. `details` names the field. |
+| `validation_error` | 422 | A query parameter failed validation. The message names each rejected field and the rule it broke, such as "City must be at least 2 characters long.", without repeating the rejected value. `details` keeps FastAPI's per-field list. |
 | `internal_error` | 500 | An unexpected failure. Deliberately generic. |
 | `database_error` | 500 | Ingestion reached NOAA but could not save the result. Previously stored data is unchanged. |
 | `upstream_unavailable` | 502 | NOAA, Open-Meteo, or the geocoding service could not be reached. |
@@ -118,7 +118,7 @@ A request the page no longer wants, such as a search replaced by a newer one or 
 
 | Parameter | Type | Required | Validation |
 |---|---|---|---|
-| `city` | string | Yes | Minimum length 2 |
+| `city` | string | Yes | 2 to 100 characters |
 
 Returns name, region, country, latitude, longitude, and timezone. Only the first matching result is returned; cities sharing a name are not yet disambiguated.
 
@@ -126,7 +126,9 @@ Returns name, region, country, latitude, longitude, and timezone. Only the first
 
 | Parameter | Type | Required | Validation |
 |---|---|---|---|
-| `city` | string | Yes | Minimum length 2 |
+| `city` | string | Yes | 2 to 100 characters |
+
+A city outside those lengths returns 422 before any lookup. The longest real place names are about 85 characters, and the cap bounds both the geocoder request and the name repeated in a 404. A name that matches nothing returns 404 `not_found`. Open-Meteo also accepts postal codes, so `12345` finds Schenectady, New York.
 
 The response contract is `ForecastResponse` in `backend/schemas/observe.py`. It contains:
 

@@ -28,10 +28,13 @@ Users can search for a city and receive:
 - Stargazing score from 0 to 100
 - Rating such as Excellent, Good, Okay, Poor, or Bad
 - Plain-English explanation of the score
+- Score breakdown showing what each condition cost, and the limiting factor
+- Hourly conditions for tonight, twelve readings from 18:00 local time
+- The best observing window: the longest run of hours rated Good or better
 
 ### NOAA Space-Weather Ingestion
 
-AstroCast integrates the NOAA Space Weather Prediction Center Planetary K-index product.
+AstroCast ingests three NOAA Space Weather Prediction Center products: the Planetary K-index, alerts, watches, and warnings, and real-time solar wind.
 
 The ingestion pipeline:
 
@@ -62,7 +65,11 @@ AstroCast reads the newest stored Planetary K-index measurement and returns:
 - Contributing station count
 - Plain-English explanation
 
-The Observe Tonight page shows this live in a Space Weather card that loads when the page opens.
+The Dashboard, the Space Weather page, and Observe Tonight show this with its observation time and age. Old data is labelled stale and its explanation says so, rather than being presented as current.
+
+### Search History
+
+Every forecast is saved as a snapshot, at most one per place, forecast hour, and hour of checking. Observe Tonight lists recent searches and earlier checks of the same night, and has a Clear history option that asks for confirmation first. There are no user accounts, so the history is shared by everyone using the backend. A failed save never blocks the forecast.
 
 ### Astronomy Content
 
@@ -72,7 +79,7 @@ The backend also includes an endpoint for NASA Astronomy Picture of the Day data
 
 The React frontend has a Dashboard, Observe Tonight, Space Weather, Alerts with an alert detail view, Trends, Learn, and About, sharing one design system and a responsive layout with desktop and mobile navigation.
 
-Observe Tonight calls the backend live. The other pages are built against sample data shaped exactly like the API responses, and are connected to the live endpoints in Week 5. Routes, structure, and screenshots are in [docs/week-4-ui-structure.md](docs/week-4-ui-structure.md).
+Every page reads the live backend through typed API clients in `frontend/src/api/`; no page uses sample data. Each data source loads, fails, and retries on its own, so one failed source never blanks a page. A newer search cancels an older one still running, and failures that might succeed on a second attempt offer a Try again button. Routes and structure are in [docs/week-4-ui-structure.md](docs/week-4-ui-structure.md); the Week 5 state is in [docs/week-5-report.md](docs/week-5-report.md).
 
 NASA APOD may return an upstream error when using NASA's shared `DEMO_KEY`. This does not block the local forecast or NOAA space-weather features.
 
@@ -83,6 +90,7 @@ AstroCast uses PostgreSQL, SQLAlchemy, and Alembic.
 The current database schema contains:
 
 - `locations`
+- `forecast_snapshots`
 - `space_weather_alerts`
 - `space_weather_measurements`
 - `api_fetch_logs`
@@ -110,15 +118,22 @@ The backend test suite covers:
 - Freshness calculations
 - Current-space-weather response construction
 - FastAPI route behavior
-- Upstream error mapping
+- Upstream error mapping, and an unreachable database reported as 503 without internal detail
+- The forecast response: score factors, hourly readings, and the best window
+- Forecast snapshots and search history
+- Alert paging and hourly solar-wind averages
 
 The frontend test suite covers:
 
 - Routing, navigation, and the small-screen menu, including Escape and focus handling after navigation
+- The typed API clients: error parsing, request cancellation, and which errors can be retried
+- Per-source loading, error, and Try again states on every page
+- Superseded searches and repeated submissions on Observe Tonight
+- Recent searches, earlier checks, and clearing the history
 - City forecast interaction, and preservation of space-weather data after a failed city search
 - Space-weather loading, error, and success states
 - Shared components, severity tone mapping, and UTC timestamp formatting
-- Alert filtering, including filters read from the URL and values the backend would reject
+- Alert filters and pages sent to the backend as query parameters, including values the backend would reject
 - Chart summaries, missing readings, and chart data tables
 - The sections and key content of every page
 
@@ -143,7 +158,7 @@ The frontend test suite covers:
                     +----------------+   +----------------+
                     |   Open-Meteo   |   |   PostgreSQL   |
                     | Geocoding and  |   | Measurements,  |
-                    | Forecast APIs  |   | logs, metadata |
+                    | Forecast APIs  |   | history, logs  |
                     +----------------+   +--------+-------+
                                                  ^
                                                  |
@@ -156,7 +171,7 @@ The frontend test suite covers:
                                                  v
                                       +---------------------+
                                       |     NOAA SWPC       |
-                                      | Planetary K-index   |
+                                      | Kp, alerts, wind    |
                                       +---------------------+
 ```
 
@@ -181,6 +196,9 @@ Stargazing score
     |
     v
 Plain-English explanation
+    |
+    v
+Forecast snapshot saved to PostgreSQL (a failed save never blocks the forecast)
     |
     v
 React forecast cards
@@ -220,7 +238,7 @@ Update fetch log with final result
 ### Current Space-Weather Flow
 
 ```text
-Observe Tonight page loads
+Dashboard, Space Weather, or Observe Tonight loads
     |
     v
 GET /api/space-weather/current
@@ -238,7 +256,7 @@ Classify geomagnetic activity
 Return normalized response
     |
     v
-Display Space Weather card
+Display the reading with its age and freshness
 ```
 
 ## Technology Stack
@@ -246,8 +264,10 @@ Display Space Weather card
 ### Frontend
 
 - React
+- React Router
 - TypeScript
 - Vite
+- Recharts
 - Vitest
 - React Testing Library
 - jsdom
@@ -298,6 +318,7 @@ astrocast/
 |   |   `-- routes/
 |   |       |-- admin_ingestion.py
 |   |       |-- astronomy.py
+|   |       |-- locations.py
 |   |       |-- observe.py
 |   |       |-- space_weather.py
 |   |       `-- system.py
@@ -306,32 +327,47 @@ astrocast/
 |   |-- models/
 |   |   |-- api_fetch_log.py
 |   |   |-- base.py
+|   |   |-- forecast_snapshot.py
 |   |   |-- location.py
 |   |   |-- space_weather_alert.py
 |   |   `-- space_weather_measurement.py
 |   |-- parsers/
-|   |   `-- noaa_kp_parser.py
+|   |   |-- noaa_alert_parser.py
+|   |   |-- noaa_kp_parser.py
+|   |   `-- noaa_solar_wind_parser.py
 |   |-- schemas/
+|   |   |-- errors.py
 |   |   |-- ingestion.py
+|   |   |-- noaa_alert.py
 |   |   |-- noaa_kp.py
+|   |   |-- noaa_solar_wind.py
+|   |   |-- normalized_alert.py
 |   |   |-- normalized_measurement.py
+|   |   |-- observe.py
 |   |   `-- space_weather.py
 |   |-- repositories/
 |   |   |-- fetch_log_repository.py
+|   |   |-- forecast_snapshot_repository.py
+|   |   |-- location_repository.py
 |   |   |-- space_weather_alert_repository.py
 |   |   `-- space_weather_repository.py
 |   |-- services/
 |   |   |-- astronomy_service.py
 |   |   |-- explanation_service.py
+|   |   |-- forecast_history_service.py
 |   |   |-- noaa_ingestion_service.py
 |   |   |-- scoring_service.py
 |   |   |-- space_weather_risk_service.py
 |   |   |-- space_weather_service.py
 |   |   `-- weather_service.py
 |   |-- tests/
+|   |   |-- conftest.py
+|   |   |-- test_alert_paging.py
 |   |   |-- test_api_routes.py
 |   |   |-- test_error_handling.py
 |   |   |-- test_explanation_service.py
+|   |   |-- test_forecast.py
+|   |   |-- test_forecast_history.py
 |   |   |-- test_noaa_alert_parser.py
 |   |   |-- test_noaa_client.py
 |   |   |-- test_noaa_ingestion_counters.py
@@ -339,7 +375,8 @@ astrocast/
 |   |   |-- test_noaa_solar_wind_parser.py
 |   |   |-- test_scoring_service.py
 |   |   |-- test_space_weather_risk_service.py
-|   |   `-- test_space_weather_service.py
+|   |   |-- test_space_weather_service.py
+|   |   `-- test_trend_averages.py
 |   |-- alembic.ini
 |   |-- config.py
 |   |-- database.py
@@ -360,7 +397,8 @@ astrocast/
 |   |-- noaa-kp-source.md
 |   |-- project-brief.md
 |   |-- screenshots/
-|   |   `-- week-4/
+|   |   |-- week-4/
+|   |   `-- week-5/
 |   |-- testing.md
 |   |-- ui-components.md
 |   |-- week-1-baseline.md
@@ -368,12 +406,14 @@ astrocast/
 |   |-- week-3-api-architecture.md
 |   |-- week-3-handoff.md
 |   |-- week-3-report.md
-|   `-- week-4-ui-structure.md
+|   |-- week-4-ui-structure.md
+|   `-- week-5-report.md
 |-- frontend/
 |   |-- src/
 |   |   |-- api/
 |   |   |   |-- types/
 |   |   |   |-- client.ts
+|   |   |   |-- historyApi.ts
 |   |   |   |-- observeApi.ts
 |   |   |   `-- spaceWeatherApi.ts
 |   |   |-- components/
@@ -385,12 +425,17 @@ astrocast/
 |   |   |   |-- spaceWeather/
 |   |   |   |-- trends/
 |   |   |   |-- PageState.tsx
+|   |   |   |-- SourceState.tsx
 |   |   |   `-- SpaceWeatherCard.tsx
 |   |   |-- data/
+|   |   |   `-- concepts.ts
+|   |   |-- hooks/
+|   |   |   `-- useApiResource.ts
 |   |   |-- layout/
 |   |   |-- pages/
 |   |   |-- test/
-|   |   |   `-- setup.ts
+|   |   |   |-- setup.ts
+|   |   |   `-- fixtures and matchers
 |   |   |-- utils/
 |   |   |-- App.css
 |   |   |-- App.test.tsx
@@ -458,6 +503,8 @@ NOAA_REQUEST_TIMEOUT_SECONDS=15
 
 Do not commit `.env`.
 
+If another PostgreSQL already uses port 5432, set `POSTGRES_PORT` to a free port and use the same port in `DATABASE_URL`.
+
 ### 3. Start PostgreSQL
 
 Open Docker Desktop and wait for the Docker engine to start.
@@ -490,6 +537,8 @@ python -m venv venv
 venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
+
+`requirements.txt` is currently a full environment freeze, so this step installs about 1 GB and took about five minutes on a fresh clone. On Windows, keep the clone's folder path under about 110 characters, such as `C:\Users\you\astrocast`, or enable long-path support: one pinned package unpacks folders deep enough to pass the 260-character path limit, and the install stops with `No such file or directory`.
 
 For testing dependencies:
 
@@ -568,17 +617,23 @@ If port `5173` is already in use, Vite may use another port such as:
 http://localhost:5174
 ```
 
+Pages that show NOAA data say that nothing is stored yet until ingestion has run once. See [NOAA Ingestion](#noaa-ingestion) below.
+
 The frontend sends API requests to `http://localhost:8000` by default. To use a different backend, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`. Vite reads it at startup, so restart `npm run dev` after changing it.
 
 ## NOAA Ingestion
 
 The frontend reads NOAA data from PostgreSQL. It does not call NOAA directly.
 
-Run ingestion manually after starting the backend:
+Run all three products manually after starting the backend:
 
 ```cmd
 curl -X POST http://127.0.0.1:8000/api/admin/ingestion/noaa
+curl -X POST http://127.0.0.1:8000/api/admin/ingestion/noaa/alerts
+curl -X POST http://127.0.0.1:8000/api/admin/ingestion/noaa/solar-wind
 ```
+
+Each feeds different pages. The Planetary K-index feeds current conditions, the risk assessment, and the Kp trend; alerts feed the Alerts pages and the Dashboard's latest alert; solar wind feeds the risk assessment and the solar-wind trends. NOAA's per-minute solar-wind product covers about the last day, so a new installation shows one day of solar wind, and the week fills in as ingestion is repeated.
 
 Example successful response:
 
@@ -627,7 +682,10 @@ The administration endpoint is intended for local development and is not current
 | GET | `/api/space-weather/alerts` | Returns a filterable alert list |
 | GET | `/api/space-weather/alerts/{id}` | Returns one alert with an explanation |
 | GET | `/api/space-weather/trends/kp` | Returns the Kp time series |
-| GET | `/api/space-weather/trends/solar-wind` | Returns the solar-wind time series |
+| GET | `/api/space-weather/trends/solar-wind` | Returns the solar-wind time series, raw or as hourly averages |
+| GET | `/api/locations/recent` | Lists recently searched places |
+| GET | `/api/locations/{id}/forecasts` | Lists saved forecasts for one place |
+| DELETE | `/api/locations` | Clears the search history |
 | POST | `/api/admin/ingestion/noaa` | Runs NOAA Planetary K-index ingestion |
 | POST | `/api/admin/ingestion/noaa/alerts` | Runs NOAA alert ingestion |
 | POST | `/api/admin/ingestion/noaa/solar-wind` | Runs NOAA solar-wind ingestion |
@@ -648,9 +706,11 @@ Every non-success response uses one envelope:
 }
 ```
 
-Clients should branch on `code`, not on the message. Validation errors put per-field information in `details`. Internal failures are logged server-side with their traceback and reported generically, so exception text and connection details never reach a response.
+Clients should branch on `code`, not on the message. Validation errors put per-field information in `details`. Internal failures are logged server-side with their traceback and reported generically, so exception text, SQL, and connection details never reach a response. An unreachable database returns 503 `service_unavailable`, which the frontend shows with a Try again button.
 
 ## Example Current Space-Weather Response
+
+Abridged; the full response also carries `explanation_detail` with structured caveats. See `docs/api.md`.
 
 ```json
 {
@@ -820,7 +880,7 @@ docker compose down -v
 
 ## Current Status
 
-AstroCast currently supports an end-to-end local stargazing forecast and a persistent NOAA space-weather pipeline.
+AstroCast is a working end-to-end application: every page reads live data from the backend, which combines Open-Meteo forecasts with stored NOAA space-weather data and keeps a search history.
 
 Completed functionality includes:
 
@@ -851,8 +911,14 @@ Completed functionality includes:
 - Frontend component and workflow tests
 - Multi-page React frontend with client-side routing
 - Shared design system: tokens, reusable components, and layout classes
-- Dashboard, Space Weather, Alerts, Trends, and Learn pages built on API-shaped sample data
-- Trend charts with text summaries and data tables
+- Dashboard, Observe Tonight, Space Weather, Alerts, and Trends connected to the live backend through typed API clients
+- Alert filters and paging handled by backend queries
+- Trend charts of stored NOAA data on a real time axis, with gaps shown as gaps, text summaries, and data tables
+- Hourly conditions, score breakdown, and best observing window from the backend
+- Forecast snapshots, recent searches, earlier checks, and clearing the history
+- Independent loading, error, and Try again states per data source
+- Request cancellation for superseded searches and protection against repeated submissions
+- Learn page with concept cards and data-source limitations
 - Responsive layout and keyboard-accessible navigation
 
 ## Known Limitations
@@ -864,13 +930,14 @@ Completed functionality includes:
 - The ingestion administration endpoints are unauthenticated and must not be exposed publicly.
 - Corrected NOAA measurements are skipped rather than updated. Corrected *alerts* are handled: a reissued notification supersedes the earlier version during parsing.
 - Space-weather output describes global geomagnetic activity, not a location-specific aurora forecast. Every explanation states this rather than implying otherwise.
-- The `locations` table exists but city searches are not yet persisted.
+- Search history has no user accounts: it is shared by everyone using the backend, and the Clear history route is unauthenticated.
 - NASA APOD may fail when using the shared `DEMO_KEY`.
 - The frontend API base URL is currently configured for local development.
-- Only Observe Tonight calls the backend. The Dashboard, Space Weather, Alerts, and Trends pages show sample data shaped like the API responses until the Week 5 integration.
-- The backend fetches an hourly forecast and computes per-factor score penalties but does not return them yet, so the Observe Tonight hourly table and score breakdown use sample data.
+- Tonight's hours and the best window are anchored to the first forecast day, so a search made late in the evening can include hours that have already passed.
+- Moon phase, illumination, and object recommendations are not built yet and are labelled as Week 6 features rather than shown with invented values.
+- The production JavaScript bundle is over 500 kB, mostly the charting library. Scheduled for the Week 7 performance work.
 - The About page is a placeholder.
-- `backend/requirements.txt` is a full environment freeze rather than a runtime dependency list. Scheduled for Week 8.
+- `backend/requirements.txt` is a full environment freeze rather than a runtime dependency list. It installs about 1 GB, including Jupyter, Streamlit, and scikit-learn, which AstroCast does not use. Scheduled for Week 8.
 - Historical alert rows backfilled by migration `0dc8d08221c3` inherit the earlier counter overstatement and can read slightly high.
 - Deployment and continuous integration are not yet configured.
 

@@ -15,11 +15,20 @@ router = APIRouter(
 )
 
 
+# The longest real place names run to about 85
+# characters. The cap bounds the geocoder request and
+# the city echoed back in a 404 message.
+CITY_MIN_LENGTH = 2
+
+CITY_MAX_LENGTH = 100
+
+
 @router.get("/geocode")
 def geocode(
     city: str = Query(
         ...,
-        min_length=2,
+        min_length=CITY_MIN_LENGTH,
+        max_length=CITY_MAX_LENGTH,
     ),
 ):
     return geocode_city(city)
@@ -47,7 +56,8 @@ def geocode(
 def forecast(
     city: str = Query(
         ...,
-        min_length=2,
+        min_length=CITY_MIN_LENGTH,
+        max_length=CITY_MAX_LENGTH,
     ),
     db: Session = Depends(get_db),
 ):

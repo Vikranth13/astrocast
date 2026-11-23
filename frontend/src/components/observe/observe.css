@@ -65,6 +65,10 @@
   width: 100%;
   border-radius: var(--radius-md);
   text-align: left;
+  /* Buttons default to one line (App.css). This one holds a place and a
+     full sentence about its last check, which must wrap on a phone. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .recent-search-place {

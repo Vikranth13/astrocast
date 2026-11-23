@@ -227,6 +227,9 @@
   padding: var(--space-6) var(--space-5);
   color: var(--color-text-muted);
   text-align: center;
+  /* Messages can repeat what was typed, such as a city with no spaces.
+     Break it anywhere rather than let it push the page sideways. */
+  overflow-wrap: anywhere;
 }
 
 .ui-state-error {
