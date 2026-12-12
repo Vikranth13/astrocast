@@ -5,10 +5,102 @@ import {
 } from "vitest";
 
 import {
+  formatLocalHour,
+  formatLocalTime,
+  formatMeasurement,
   formatSource,
   formatUtc,
   formatUtcDay,
 } from "./format";
+
+
+describe(
+  "formatMeasurement",
+  () => {
+    it(
+      "attaches a percent sign and spaces other units",
+      () => {
+        expect(
+          formatMeasurement(35, "%")
+        ).toBe("35%");
+
+        expect(
+          formatMeasurement(18, "mph")
+        ).toBe("18 mph");
+      }
+    );
+
+
+    it(
+      "marks a missing reading instead of showing zero",
+      () => {
+        expect(
+          formatMeasurement(null, "%")
+        ).toBe("—");
+      }
+    );
+  }
+);
+
+
+describe(
+  "formatLocalTime",
+  () => {
+    it(
+      "keeps the date and hour and says the time is local",
+      () => {
+        expect(
+          formatLocalTime(
+            "2026-10-19T22:00"
+          )
+        ).toBe("2026-10-19 22:00 local time");
+      }
+    );
+
+
+    it(
+      "returns unrecognised input unchanged",
+      () => {
+        expect(
+          formatLocalTime("tonight")
+        ).toBe("tonight");
+      }
+    );
+  }
+);
+
+
+describe(
+  "formatLocalHour",
+  () => {
+    it(
+      "reads the hour without shifting time zones",
+      () => {
+        expect(
+          formatLocalHour(
+            "2026-10-19T22:00"
+          )
+        ).toBe("22:00");
+
+        expect(
+          formatLocalHour(
+            "2026-10-20T03:00"
+          )
+        ).toBe("03:00");
+      }
+    );
+
+
+    it(
+      "returns unrecognised input unchanged",
+      () => {
+        expect(
+          formatLocalHour("tonight")
+        ).toBe("tonight");
+      }
+    );
+  }
+);
 
 
 describe(

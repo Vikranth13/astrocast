@@ -51,18 +51,54 @@ Multi-page frontend built against mock data first, so layout work does not wait 
 - [x] Responsive and keyboard-navigation review.
 - [ ] Week 4 screenshots and report.
 
+## Week 5 — Must
+
+Replace mock data with typed real API calls, keeping UI behaviour stable.
+
+- [x] Shared TypeScript response types matching the backend schemas.
+- [x] API client modules by feature.
+- [x] Centralized base URL and error parsing.
+- [x] No direct fetch calls in UI components.
+- [x] Dashboard connected to the local observing and current space-weather endpoints. The Dashboard's latest-alert and mini-trend cards were connected on Day 2 as well; the Alerts and Trends pages remain Days 3 and 4.
+- [x] Independent loading and error states, so one failed source does not blank the dashboard.
+- [x] Data timestamps and freshness shown.
+- [x] Alert list and detail pages connected.
+- [x] Filter controls connected to backend query parameters. The TypeScript copy of the filtering was removed.
+- [x] Pagination or result limits if needed. Needed: 222 alerts were stored on Day 3. The list endpoint gained `offset` and `total`, and the page shows 25 at a time.
+- [x] No-results and expired-alert states.
+- [x] Kp and solar-wind trends connected. Solar wind is charted as hourly averages from a new `interval=hour` mode, the chart's threshold lines now come from the backend, and the Space Weather page is live as well. No page reads mock data any more; the fixtures moved under `src/test/`.
+- [x] Units and timestamps formatted consistently. One measurement table in `utils/measurements.ts`; NOAA times always in UTC, forecast times always marked local.
+- [x] Accessible chart labels and text summaries. Charts sit on a real time axis over the stated window, break the line across missing data, and say in text how many hours are empty.
+- [x] Forecast snapshots saved when appropriate. At most one per place, forecast hour, and hour of checking; a save never blocks the forecast.
+- [x] Recent searches or location history endpoint, without user accounts. `GET /api/locations/recent` and `GET /api/locations/{id}/forecasts`; the history is shared by everyone using the backend.
+- [x] Recent forecast comparisons or a small history list. Observe Tonight lists recent searches and earlier checks, and compares only checks of the same night.
+- [x] Request cancellation for superseded searches. Every client call takes an `AbortSignal`. A newer search on Observe Tonight cancels the older one, and `useApiResource` cancels a request when its inputs change or the page is left.
+- [x] Duplicate button submissions prevented. Searching for the city already being checked, in any letter case, does nothing; the search button and that city's recent-search entry are disabled while it runs.
+- [x] Friendly retry controls. A **Try again** button on every page and card that can fail for a reason worth retrying, reloading only that source. Not offered for a missing record or a rejected request.
+- [x] Backend errors never expose internal traces. The ingestion handlers no longer echo SQL, and an unreachable database is a 503 with a fixed message instead of a generic 500. See the table in `docs/api.md`.
+- [ ] Full application run from a clean setup.
+- [ ] Expected and invalid cities tested.
+- [ ] Backend-unavailable and NOAA-unavailable scenarios tested.
+- [ ] Documentation and Week 5 report.
+
+Fixed during Week 5, outside the listed tasks:
+
+- [x] `/geocode`, `/forecast`, and `/apod` 502 responses no longer echo upstream exception text. The APOD message had included the request URL, and with it the NASA API key. Found on Day 1, because correct error parsing would have shown that text in the UI.
+- [x] A "Clear history" option on Observe Tonight, added on request after Day 5. `DELETE /api/locations` removes every searched place and its checks; the page asks for confirmation first, with focus on Cancel.
+- [x] The Dashboard keeps its city and last results when you move to another page and back. The navigation links return to the Dashboard's last address, and its cards show their cached responses at once while fresh ones load. A failed refresh shows the error instead of the cached data.
+
 ## Should
 
 Quality improvements that must not delay required work.
 
 - [ ] Switch the frontend space-weather card to `explanation_detail` and render caveats distinctly.
-- [ ] Expose the hourly weather series and the per-factor score penalties from the backend. Both are already fetched and computed in `weather_service.py` and `scoring_service.py`, then discarded before the response, which blocks wiring the Observe Tonight hourly table and score breakdown in Week 5.
+- [x] Expose the hourly weather series and the per-factor score penalties from the backend. Done on Week 5 Day 2, together with a best observing window and a Pydantic response model for `/forecast`.
 - [ ] Structured backend logging.
 - [ ] Authenticate the ingestion administration routes.
 - [ ] Scheduled ingestion instead of manual runs.
 - [ ] Location disambiguation for cities sharing a name; show region and country before selection.
-- [ ] Persist searched locations to the `locations` table.
-- [ ] Replace the fixed 10:00 PM forecast hour with the next appropriate local observing time.
+- [x] Persist searched locations to the `locations` table. Done on Week 5 Day 5, as part of the forecast history.
+- [ ] Replace the fixed 10:00 PM forecast hour with the next appropriate local observing time. Since Week 5 Day 2 the hourly night (18:00 for twelve readings) and the best window are anchored to the same first forecast day, so a search made late in the evening can report hours that have already passed.
 - [ ] Improve failed-search UI so stale cards cannot be mistaken for valid output.
 - [ ] Update corrected NOAA measurements rather than skipping them.
 - [ ] Frontend TypeScript interfaces regenerated from the OpenAPI schema.

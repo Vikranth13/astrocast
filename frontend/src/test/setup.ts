@@ -6,7 +6,13 @@ import {
 
 import {
   afterEach,
+  beforeEach,
+  vi,
 } from "vitest";
+
+import {
+  clearApiResourceCache,
+} from "../hooks/useApiResource";
 
 class ResizeObserverStub {
   observe() {}
@@ -32,6 +38,23 @@ Object.defineProperty(
   }
 );
 
+// No test may reach the network, where a real server could answer. A
+// test that needs a response mocks the API module or stubs fetch itself,
+// which replaces this guard for that test.
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(
+      new TypeError("Network access is disabled in tests.")
+    ))
+  );
+});
+
 afterEach(() => {
   cleanup();
+
+  vi.unstubAllGlobals();
+
+  // Cached responses would otherwise carry over into the next test.
+  clearApiResourceCache();
 });
