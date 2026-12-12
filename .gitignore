@@ -22,3 +22,6 @@ desktop.ini
 htmlcov/
 
 frontend/coverage/
+
+# Astronomy ephemeris, downloaded separately (see docs/astronomy.md)
+backend/data/ephemeris/
