@@ -23,7 +23,7 @@ from sqlalchemy.exc import OperationalError
 
 import main
 from api import errors
-from api.routes import space_weather
+from api.routes import observe, space_weather
 from clients.noaa_swpc_client import (
     NoaaSwpcClient,
     NoaaSwpcClientError,
@@ -157,6 +157,120 @@ def test_validation_error_reports_the_field(
         "severity" in str(item.get("loc", ""))
         for item in details
     )
+
+
+def test_a_short_city_is_told_the_rule(
+) -> None:
+    # The frontend shows this message to the person who
+    # typed the city, so it must say what to change.
+    response = client.get(
+        "/forecast?city=a"
+    )
+
+    assert response.status_code == 422
+
+    assert response.json()["error"]["message"] == (
+        "City must be at least 2 characters long."
+    )
+
+
+def test_a_long_city_is_refused_before_any_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def must_not_run(*args, **kwargs):
+        raise AssertionError(
+            "The forecast service was called."
+        )
+
+    monkeypatch.setattr(
+        observe,
+        "get_forecast_with_history",
+        must_not_run,
+    )
+
+    response = client.get(
+        "/forecast",
+        params={
+            "city": "x" * 101,
+        },
+    )
+
+    assert response.status_code == 422
+
+    assert response.json()["error"]["message"] == (
+        "City must be at most 100 characters long."
+    )
+
+
+def test_a_validation_message_never_repeats_the_value(
+) -> None:
+    response = client.get(
+        "/api/space-weather/alerts",
+        params={
+            "severity": "<b>NOPE</b>",
+        },
+    )
+
+    message = response.json()["error"]["message"]
+
+    assert message.startswith("Severity: ")
+    assert "NOPE" not in message
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            {
+                "type": "missing",
+                "loc": ("query", "city"),
+                "msg": "Field required",
+            },
+            "City is required.",
+        ),
+        (
+            {
+                "type": "string_too_short",
+                "loc": ("query", "issued_start"),
+                "msg": "String should have at least 1 character",
+                "ctx": {"min_length": 1},
+            },
+            "Issued start must be at least 1 character long.",
+        ),
+        (
+            {
+                "type": "greater_than_equal",
+                "loc": ("query", "limit"),
+                "msg": "Input should be greater than or equal to 1",
+                "ctx": {"ge": 1},
+            },
+            "Limit: Input should be greater than or equal to 1.",
+        ),
+    ],
+)
+def test_each_rejected_field_reads_as_one_sentence(
+    error: dict,
+    expected: str,
+) -> None:
+    assert errors.describe_validation_error(
+        error
+    ) == expected
+
+
+def test_several_rejected_fields_are_all_named(
+) -> None:
+    response = client.get(
+        "/api/space-weather/trends/kp",
+        params={
+            "limit": 0,
+            "start": "not-a-time",
+        },
+    )
+
+    message = response.json()["error"]["message"]
+
+    assert "Limit" in message
+    assert "Start" in message
 
 
 # -------------------------------------------------

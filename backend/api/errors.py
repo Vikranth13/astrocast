@@ -90,6 +90,88 @@ DATABASE_UNAVAILABLE_MESSAGE = (
 )
 
 
+def describe_validation_error(
+    error: dict,
+) -> str:
+    """
+    One plain sentence for one rejected field.
+
+    The sentence names the field and the rule it
+    broke, never the rejected value, so the frontend
+    can show it as it is. The value stays available
+    in the response details.
+    """
+
+    # A list item's location ends with its index, as in
+    # ("body", "limits", 0). The field is the last name.
+    names = [
+        part
+        for part in error.get("loc") or ()
+        if isinstance(part, str)
+    ]
+
+    field = (
+        names[-1]
+        if names
+        else "request"
+    )
+
+    label = field.replace("_", " ").capitalize()
+
+    context = error.get("ctx") or {}
+    kind = error.get("type")
+
+    if kind == "missing":
+        return f"{label} is required."
+
+    if kind in ("string_too_short", "string_too_long"):
+        bound = (
+            "at least"
+            if kind == "string_too_short"
+            else "at most"
+        )
+
+        length = (
+            context.get("min_length")
+            if kind == "string_too_short"
+            else context.get("max_length")
+        )
+
+        unit = (
+            "character"
+            if length == 1
+            else "characters"
+        )
+
+        return (
+            f"{label} must be {bound} "
+            f"{length} {unit} long."
+        )
+
+    reason = str(
+        error.get("msg", "is not valid")
+    ).rstrip(".")
+
+    return f"{label}: {reason}."
+
+
+def describe_validation_errors(
+    errors: list[dict],
+) -> str:
+    """
+    The message for a 422: every rejected field, in
+    the order FastAPI reported them.
+    """
+
+    if not errors:
+        return "Request validation failed."
+
+    return " ".join(
+        describe_validation_error(error)
+        for error in errors
+    )
+
+
 def error_code_for_status(
     status_code: int,
 ) -> str:
@@ -176,13 +258,17 @@ def register_exception_handlers(
         Report rejected query parameters and request
         bodies, keeping the per-field detail that
         makes a 422 actionable.
+
+        The message says which field broke which
+        rule, because the frontend shows it to the
+        person who typed the value.
         """
 
         return build_error_response(
             status_code=422,
             code="validation_error",
-            message=(
-                "Request validation failed."
+            message=describe_validation_errors(
+                exc.errors()
             ),
             details=jsonable_encoder(
                 exc.errors()

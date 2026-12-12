@@ -87,7 +87,12 @@ def geocode_city(city: str):
     }
 
 
-def get_weather_for_location(latitude: float, longitude: float, timezone: str | None = None):
+def get_weather_for_location(
+    latitude: float,
+    longitude: float,
+    timezone: str | None = None,
+    past_days: int = 0,
+):
     """
     Fetch hourly weather forecast data from Open-Meteo.
 
@@ -97,6 +102,11 @@ def get_weather_for_location(latitude: float, longitude: float, timezone: str | 
     - temperature
     - wind speed
     - visibility
+
+    past_days adds that many earlier days before today, which the
+    observation journal uses to score an hour that has already passed.
+    It is only sent when above zero, so the forecast request itself is
+    unchanged.
     """
 
     params = {
@@ -114,6 +124,9 @@ def get_weather_for_location(latitude: float, longitude: float, timezone: str | 
         "forecast_days": 2,
         "timezone": timezone or "auto",
     }
+
+    if past_days > 0:
+        params["past_days"] = past_days
 
     try:
         response = requests.get(FORECAST_URL, params=params, timeout=10)

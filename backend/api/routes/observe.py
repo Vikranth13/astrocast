@@ -3,7 +3,11 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from schemas.errors import ErrorResponse
-from schemas.observe import ForecastResponse
+from schemas.observe import (
+    CITY_MAX_LENGTH,
+    CITY_MIN_LENGTH,
+    ForecastResponse,
+)
 from services.forecast_history_service import (
     get_forecast_with_history,
 )
@@ -19,7 +23,8 @@ router = APIRouter(
 def geocode(
     city: str = Query(
         ...,
-        min_length=2,
+        min_length=CITY_MIN_LENGTH,
+        max_length=CITY_MAX_LENGTH,
     ),
 ):
     return geocode_city(city)
@@ -47,7 +52,8 @@ def geocode(
 def forecast(
     city: str = Query(
         ...,
-        min_length=2,
+        min_length=CITY_MIN_LENGTH,
+        max_length=CITY_MAX_LENGTH,
     ),
     db: Session = Depends(get_db),
 ):

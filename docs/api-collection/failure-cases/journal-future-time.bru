@@ -1,0 +1,25 @@
+meta {
+  name: 422 - journal time in the future
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/journal/entries
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "city": "Denver",
+    "observed_at": "2099-01-01T22:00",
+    "score": 50
+  }
+}
+
+docs {
+  Expect 422 with code validation_error and the message
+  "That time has not happened yet in Denver. Enter the local
+  time where you observed." Nothing is saved.
+}

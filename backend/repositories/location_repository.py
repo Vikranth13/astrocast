@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import (
     insert as postgresql_insert,
 )
@@ -93,6 +93,36 @@ def get_location_by_id(
     return db.get(
         Location,
         location_id,
+    )
+
+
+def get_location_id_by_coordinates(
+    db: Session,
+    latitude: float,
+    longitude: float,
+) -> int | None:
+    """
+    The id of the searched place at these coordinates, or None if it
+    has never been searched.
+
+    The coordinates are rounded the way upsert_location stores them, so
+    a place found by geocoding matches its stored row exactly.
+    """
+
+    statement = (
+        select(
+            Location.id
+        )
+        .where(
+            Location.latitude
+            == to_coordinate(latitude),
+            Location.longitude
+            == to_coordinate(longitude),
+        )
+    )
+
+    return db.scalar(
+        statement
     )
 
 

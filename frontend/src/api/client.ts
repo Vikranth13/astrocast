@@ -183,7 +183,14 @@ export type ApiRequestOptions = RequestOptions & {
 
 type ApiMethod =
   | "GET"
+  | "POST"
   | "DELETE";
+
+// What apiRequest needs beyond the shared options. A body is sent as
+// JSON.
+type ApiRequestInit = ApiRequestOptions & {
+  body?: unknown;
+};
 
 function cancelledError(): ApiRequestError {
   return new ApiRequestError({
@@ -226,21 +233,31 @@ async function apiRequest<T>(
     params,
     fallbackMessage,
     signal,
-  }: ApiRequestOptions
+    body,
+  }: ApiRequestInit
 ): Promise<T> {
   let response: Response;
+
+  const init: RequestInit = {
+    method,
+  };
+
+  if (body !== undefined) {
+    init.headers = {
+      "Content-Type": "application/json",
+    };
+
+    init.body = JSON.stringify(body);
+  }
+
+  if (signal) {
+    init.signal = signal;
+  }
 
   try {
     response = await fetch(
       buildApiUrl(path, params),
-      signal
-        ? {
-          method,
-          signal,
-        }
-        : {
-          method,
-        }
+      init
     );
   } catch {
     // fetch rejects the same way for a cancelled request and a dropped
@@ -287,6 +304,23 @@ export function apiGet<T>(
     "GET",
     path,
     options
+  );
+}
+
+// Sends body as JSON. A rejected body comes back as a validation_error
+// whose message names each field and the rule it broke.
+export function apiPost<T>(
+  path: string,
+  body: unknown,
+  options: ApiRequestOptions
+): Promise<T> {
+  return apiRequest<T>(
+    "POST",
+    path,
+    {
+      ...options,
+      body,
+    }
   );
 }
 

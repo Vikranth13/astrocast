@@ -2,9 +2,11 @@ import {
   Link,
 } from "react-router";
 
-import "./alerts.css";
+import "./ui.css";
 
-type AlertPagerProps = {
+type PagerProps = {
+  // Names the set being paged, such as "Alert pages".
+  ariaLabel: string;
   page: number;
   pageCount: number;
   searchForPage: (page: number) => string;
@@ -13,19 +15,20 @@ type AlertPagerProps = {
 // Previous and Next are links, not buttons, because each page has its own
 // address. That keeps the page shareable and lets the browser's back
 // button step through pages.
-function AlertPager({
+function Pager({
+  ariaLabel,
   page,
   pageCount,
   searchForPage,
-}: AlertPagerProps) {
+}: PagerProps) {
   return (
     <nav
-      className="alert-pager"
-      aria-label="Alert pages"
+      className="ui-pager"
+      aria-label={ariaLabel}
     >
       {page > 1 ? (
         <Link
-          className="ui-button-secondary alert-pager-link"
+          className="ui-button-secondary ui-pager-link"
           to={{
             search: searchForPage(page - 1),
           }}
@@ -34,7 +37,7 @@ function AlertPager({
         </Link>
       ) : (
         <span
-          className="alert-pager-placeholder"
+          className="ui-pager-placeholder"
           aria-hidden="true"
         />
       )}
@@ -45,7 +48,7 @@ function AlertPager({
 
       {page < pageCount ? (
         <Link
-          className="ui-button-secondary alert-pager-link"
+          className="ui-button-secondary ui-pager-link"
           to={{
             search: searchForPage(page + 1),
           }}
@@ -54,7 +57,7 @@ function AlertPager({
         </Link>
       ) : (
         <span
-          className="alert-pager-placeholder"
+          className="ui-pager-placeholder"
           aria-hidden="true"
         />
       )}
@@ -62,4 +65,4 @@ function AlertPager({
   );
 }
 
-export default AlertPager;
+export default Pager;

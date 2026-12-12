@@ -13,6 +13,15 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+# The longest real place names run to about 85
+# characters. The cap bounds the geocoder request and
+# the city echoed back in a 404 message. Every route
+# that takes a city uses these limits.
+CITY_MIN_LENGTH = 2
+
+CITY_MAX_LENGTH = 100
+
+
 StargazingRating = Literal[
     "Excellent",
     "Good",

@@ -1,0 +1,30 @@
+meta {
+  name: Add journal entry
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/journal/entries
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "city": "Denver",
+    "observed_at": "2026-12-11T22:30",
+    "score": 40,
+    "limits": ["moon", "haze"]
+  }
+}
+
+docs {
+  Records how the sky looked and returns 201 with the entry,
+  beside AstroCast's forecast (if a search covered the hour)
+  and its rescore of the latest weather data.
+
+  observed_at is local to the place and must be within the
+  last 30 days, so change it to a recent time before sending.
+  Send "rating" instead of "score" to record a rating.
+}

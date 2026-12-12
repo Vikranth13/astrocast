@@ -8,8 +8,8 @@ Current state:
 
 | Suite | Tests |
 | --- | --- |
-| Backend | 167 passing |
-| Frontend | 6 passing |
+| Backend | 323 passing |
+| Frontend | 239 passing |
 
 ## Backend Tests
 
@@ -25,8 +25,15 @@ Located under `backend/tests/`.
 | `test_space_weather_risk_service.py` | Kp classification and risk threshold boundaries |
 | `test_space_weather_service.py` | Freshness thresholds, response construction, alert status, trends |
 | `test_explanation_service.py` | Explanation templates, determinism, mandatory caveats |
-| `test_error_handling.py` | Error envelope shape, internal-detail suppression, outage resilience |
+| `test_error_handling.py` | Error envelope shape, internal-detail suppression (SQL, hosts, exception text), 503 for an unreachable database, outage resilience |
 | `test_api_routes.py` | FastAPI route behaviour and error mapping |
+| `test_forecast.py` | Tonight's hours across midnight, scoring every hour, the best window, the `/forecast` response schema, and forecasting while the database is down |
+| `test_forecast_history.py` | Snapshot saving and its one-hour refresh, recent searches, earlier checks, clearing the history, 503 without a database, and a failed save costing nothing but the history |
+| `test_journal.py` | Local observing times to UTC across daylight-saving changes, the nearest hour, the 30-day and 15-minute limits, exactly one of a score or a rating, matching the newest forecast saved before the observation, rescoring past hours with `past_days`, the signs of each difference, the accuracy figures, nothing saved when Open-Meteo fails, and every route's status codes |
+| `test_alert_paging.py` | Newest-first alert pages with an ID tie-break, and a `total` that applies the same filters as the page |
+| `test_trend_averages.py` | Hourly solar-wind averages cut in UTC with every hour present, the required start and window limit, and trend thresholds taken from the risk rules |
+
+`conftest.py` gives every route a database session that fails like a lost connection unless a test installs its own, so no test can reach the real database by accident.
 
 ### Running
 
@@ -54,7 +61,9 @@ Backend tests use fake HTTP responses and FastAPI dependency overrides. They do 
 
 ## Frontend Tests
 
-Located under `frontend/src/`. They cover the space-weather loading, error, and success states, automatic loading on startup, city forecast interaction, and preservation of global NOAA data after a failed city search.
+Located under `frontend/src/`, beside the code they test. They cover the typed API clients (error parsing, cancellation, which errors can be retried), `useApiResource` (per-source states, caching, cancellation, retry), every page's loading, empty, error, and Try again states, alert filters and paging sent as backend query parameters, chart data and summaries, superseded and repeated searches, the search history, the observation journal (the entry form, comparison wording, the accuracy table, and deleting after confirmation), routing, and keyboard navigation.
+
+`src/test/setup.ts` fails any test that calls `fetch` without stubbing it, so no frontend test can reach a real server.
 
 From `frontend/`:
 
@@ -115,3 +124,64 @@ Expected:
 - `GET /api/space-weather/current`, `/risk`, and both trend routes still return 200.
 
 Stop the process and confirm normal ingestion succeeds again.
+
+Week 5 extended the drill to all three NOAA products, which need their own variables:
+
+```cmd
+set NOAA_PLANETARY_K_INDEX_URL=http://127.0.0.1:9/nothing-listening
+set NOAA_ALERTS_URL=http://127.0.0.1:9/nothing-listening
+set NOAA_SOLAR_WIND_URL=http://127.0.0.1:9/nothing-listening
+```
+
+Each ingestion route should return the same fixed 502, and each attempt takes about eight seconds on Windows because the client retries twice.
+
+## Week 5 Integration Checks
+
+These run the whole application in a browser, so they are manual. The Week 5 report records the results.
+
+### Clean setup
+
+Clone the branch into a new folder and follow the README exactly, with a separate Compose project so an existing database is untouched (`docker compose -p astrocast_clean`, plus an override giving the container another name and port). Before ingestion, current conditions and risk return 404 "Run NOAA ingestion first" and the other NOAA routes return empty lists, and the Dashboard's NOAA cards say so with no Try again. After running all three ingestion routes twice, the second run of each should insert nothing. Remove the project afterwards with `docker compose -p astrocast_clean down -v`.
+
+### Cities
+
+| Search | Expected |
+| --- | --- |
+| New Brunswick, Tokyo, São Paulo, Reykjavík, Saint-Étienne | A forecast, with accented names matched |
+| `paris`, `  Denver  ` | Case and surrounding spaces ignored |
+| `New York, NY` | New York, New York |
+| `12345` | Schenectady, New York, because Open-Meteo accepts postal codes |
+| `Xyzzyqq`, `!!!`, `<script>alert(1)</script>` | "No location found for city: …", shown as plain text |
+| `a` | "City must be at least 2 characters long." with no Try again |
+| 101 characters | "City must be at most 100 characters long." |
+| 100 characters with no spaces | The 404 message wraps inside its box at desktop and 375 px widths |
+
+### Outages
+
+Run each against a working frontend and watch every page:
+
+- **Backend stopped.** Every source shows "The AstroCast server could not be reached" with its own Try again; navigation and page headings stay. After restarting the backend, Try again loads each source without reloading the page.
+- **NOAA unreachable** (the variables above). Ingestion fails as described; every page keeps serving stored data with its age shown.
+- **Open-Meteo unreachable** (`OPEN_METEO_GEOCODING_URL` and `OPEN_METEO_FORECAST_URL` set to the same dead address). Only the forecast cards fail, with Try again; the space-weather cards on the same page still load.
+- **Database unreachable** (`DATABASE_URL` pointing at port 9). Stored-data sections show a 503 message with Try again, a city search still returns its forecast, and Earlier checks says the forecast could not be saved.
+
+### Phone width
+
+At 375 px, no page should scroll sideways. Check `document.documentElement.scrollWidth` against `clientWidth` on every page with real data loaded, because sample data is shorter than what NOAA and Open-Meteo return.
+
+## Observation Journal Checks
+
+Run against a backend on another port with its own throwaway database, so test entries never reach a real journal. Create it with `create database astrocast_journal_check`, run `alembic upgrade head` against it, and drop it afterwards.
+
+| Check | Expected |
+| --- | --- |
+| Search a city on Observe Tonight, then journal it a few minutes later | Both comparisons, the forecast showing when it was checked |
+| Journal the same city in the same minute as the search | No forecast comparison: the search finished after the stated time, so it was not made before the observation |
+| Journal last night, as a rating | Only the rescored comparison, unless a search covered that hour |
+| A time in the future for that city, or more than 30 days ago | The backend's message, no Try again |
+| An unknown city | "No location found for city: …", no Try again |
+| Open-Meteo unreachable (`OPEN_METEO_FORECAST_URL` at a dead port) | 502 with Try again; the form keeps its values, nothing is saved, and Try again saves the same entry once the service is back |
+| Database unreachable | Both the list and the accuracy summary show the journal's 503 message with Try again |
+| Delete | Asks first with focus on Cancel; the list and the summary reload |
+| Clear history on Observe Tonight | Every journal entry and its frozen forecast remain |
+| 375 px | No sideways scrolling; the accuracy table scrolls inside its own box |

@@ -9,6 +9,7 @@ import About from "./pages/About";
 import AlertDetail from "./pages/AlertDetail";
 import Alerts from "./pages/Alerts";
 import Dashboard from "./pages/Dashboard";
+import Journal from "./pages/Journal";
 import Learn from "./pages/Learn";
 import NotFound from "./pages/NotFound";
 import ObserveTonight from "./pages/ObserveTonight";
@@ -27,6 +28,11 @@ function App() {
         <Route
           path="observe-tonight"
           element={<ObserveTonight />}
+        />
+
+        <Route
+          path="journal"
+          element={<Journal />}
         />
 
         <Route

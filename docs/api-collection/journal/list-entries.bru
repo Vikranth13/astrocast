@@ -1,0 +1,16 @@
+meta {
+  name: List journal entries
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/journal/entries?limit=20&offset=0
+  body: none
+  auth: none
+}
+
+docs {
+  One page of entries, latest observation first, with the
+  total.
+}

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -98,6 +99,41 @@ def list_snapshots(
         .where(
             ForecastSnapshot.location_id
             == location_id
+        )
+        .order_by(
+            ForecastSnapshot.retrieved_at.desc(),
+            ForecastSnapshot.id.desc(),
+        )
+        .limit(limit)
+    )
+
+    return list(
+        db.scalars(statement).all()
+    )
+
+
+def list_snapshots_retrieved_before(
+    db: Session,
+    location_id: int,
+    before: datetime,
+    limit: int,
+) -> list[ForecastSnapshot]:
+    """
+    One place's snapshots fetched before a moment, newest first.
+
+    These are the forecasts someone could have seen in advance, which
+    is what an observation is compared with.
+    """
+
+    statement = (
+        select(
+            ForecastSnapshot
+        )
+        .where(
+            ForecastSnapshot.location_id
+            == location_id,
+            ForecastSnapshot.retrieved_at
+            < before,
         )
         .order_by(
             ForecastSnapshot.retrieved_at.desc(),

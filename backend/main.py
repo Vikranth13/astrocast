@@ -12,6 +12,9 @@ from api.routes.admin_ingestion import (
 from api.routes.astronomy import (
     router as astronomy_router,
 )
+from api.routes.journal import (
+    router as journal_router,
+)
 from api.routes.locations import (
     router as locations_router,
 )
@@ -76,6 +79,14 @@ OPENAPI_TAGS = [
         ),
     },
     {
+        "name": "journal",
+        "description": (
+            "Observers' records of how the sky looked, "
+            "compared with AstroCast's numbers for the "
+            "same hour."
+        ),
+    },
+    {
         "name": "astronomy",
         "description": (
             "NASA astronomy content."
@@ -132,6 +143,10 @@ app.include_router(
 
 app.include_router(
     locations_router
+)
+
+app.include_router(
+    journal_router
 )
 
 app.include_router(
