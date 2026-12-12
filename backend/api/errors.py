@@ -102,11 +102,17 @@ def describe_validation_error(
     in the response details.
     """
 
-    location = error.get("loc") or ()
+    # A list item's location ends with its index, as in
+    # ("body", "limits", 0). The field is the last name.
+    names = [
+        part
+        for part in error.get("loc") or ()
+        if isinstance(part, str)
+    ]
 
     field = (
-        str(location[-1])
-        if location
+        names[-1]
+        if names
         else "request"
     )
 

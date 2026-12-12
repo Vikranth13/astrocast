@@ -3,7 +3,11 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from schemas.errors import ErrorResponse
-from schemas.observe import ForecastResponse
+from schemas.observe import (
+    CITY_MAX_LENGTH,
+    CITY_MIN_LENGTH,
+    ForecastResponse,
+)
 from services.forecast_history_service import (
     get_forecast_with_history,
 )
@@ -13,14 +17,6 @@ from services.weather_service import geocode_city
 router = APIRouter(
     tags=["observe"],
 )
-
-
-# The longest real place names run to about 85
-# characters. The cap bounds the geocoder request and
-# the city echoed back in a 404 message.
-CITY_MIN_LENGTH = 2
-
-CITY_MAX_LENGTH = 100
 
 
 @router.get("/geocode")

@@ -6,10 +6,11 @@ AstroCast uses PostgreSQL as its persistent relational database.
 
 SQLAlchemy defines the database models in Python, while Alembic creates and versions the physical PostgreSQL schema.
 
-The database currently contains five application tables:
+The database currently contains six application tables:
 
 * `locations`
 * `forecast_snapshots`
+* `journal_entries`
 * `space_weather_alerts`
 * `space_weather_measurements`
 * `api_fetch_logs`
@@ -91,6 +92,49 @@ The index serves both history queries: the latest snapshot for each place, and o
 **Failure rule.** A failed save is rolled back and logged, and the forecast is still returned, with a null `location_id`. `/forecast` must keep working while PostgreSQL is unavailable.
 
 **Clearing.** `DELETE /api/locations` deletes every row in `locations`, and the cascade removes every snapshot with it, in one transaction.
+
+### journal_entries
+
+Stores observers' records of how the sky actually looked, each beside the two numbers AstroCast gave for the same place and hour. Comparing them measures AstroCast's accuracy. There are no user accounts, so the journal is shared by everyone using the backend.
+
+| Column | Type | Required | Purpose |
+| --- | --- | ---: | --- |
+| `id` | Integer | Yes | Primary key |
+| `place_name` | String | Yes | The place geocoding matched |
+| `region` | String | No | State, province, or region |
+| `country` | String | No | Country name |
+| `latitude` | Numeric | Yes | Latitude, rounded like `locations` |
+| `longitude` | Numeric | Yes | Longitude, rounded like `locations` |
+| `timezone` | String | No | IANA time zone used to read the local time |
+| `observed_at` | Timestamp with time zone | Yes | The observation, in UTC |
+| `observed_local_time` | String | Yes | The local time as entered, with no offset |
+| `observed_hour` | String | Yes | The nearest whole local hour, as forecast hours are written |
+| `observed_score` | Integer | No | The observer's score, 0 to 100, when they gave one |
+| `observed_rating` | String | Yes | The observer's rating, chosen or derived from the score |
+| `limits` | Array of String | Yes | What limited the view; empty by default |
+| `forecast_score` | Integer | No | AstroCast's forecast for that hour, saved before the observation |
+| `forecast_rating` | String | No | Its rating |
+| `forecast_retrieved_at` | Timestamp with time zone | No | When that forecast was fetched |
+| `forecast_conditions` | JSONB | No | The weather readings it was scored from |
+| `weather_score` | Integer | No | AstroCast's score for the latest weather data, fetched on saving |
+| `weather_rating` | String | No | Its rating |
+| `weather_conditions` | JSONB | No | The weather readings it was scored from |
+| `scoring_version` | String | Yes | The scoring rules both numbers came from |
+| `created_at` | Timestamp | Yes | Record creation time, which is also when the weather data was fetched |
+
+Constraints: `observed_score`, `forecast_score`, and `weather_score` are between 0 and 100 when present, and `observed_rating` is one of `Excellent`, `Good`, `Okay`, `Poor`, or `Bad`.
+
+Index:
+
+```text
+(observed_at)
+```
+
+The index serves the list, which is latest observation first.
+
+**No foreign key.** The place is copied onto each entry instead of referencing `locations`, because clearing the search history deletes every location, and an observation must outlive that. The earlier forecast is found through `locations` and `forecast_snapshots` when the entry is saved, then copied onto it.
+
+**Frozen comparisons.** Both AstroCast numbers are fixed when the entry is saved. A later search never changes what an entry is compared with, and `scoring_version` lets accuracy be reported separately once the scoring rules change.
 
 ### space_weather_alerts
 
@@ -241,6 +285,8 @@ Frontend components should consume normalized API responses rather than raw sour
 
 `forecast_snapshots.location_id` references `locations.id`. Deleting a location deletes its snapshots.
 
+`journal_entries` deliberately references nothing, so clearing the search history leaves the journal intact.
+
 Space-weather measurements and alerts represent global scientific conditions, so they do not reference a location.
 
 ## Migrations
@@ -250,6 +296,7 @@ Space-weather measurements and alerts represent global scientific conditions, so
 | `e2461684f17c` | Initial AstroCast schema |
 | `0dc8d08221c3` | Adds `api_fetch_logs.normalized_count` and backfills existing successful rows |
 | `3b8555bec648` | Creates `forecast_snapshots` and its lookup index |
+| `7c4e2a91d5b3` | Creates `journal_entries` and its `observed_at` index |
 
 ## Migration Verification
 

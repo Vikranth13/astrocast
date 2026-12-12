@@ -1,0 +1,16 @@
+meta {
+  name: Journal accuracy
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/journal/accuracy
+  body: none
+  auth: none
+}
+
+docs {
+  How AstroCast's forecasts and rescores compared with
+  observers, for the current scoring rules.
+}

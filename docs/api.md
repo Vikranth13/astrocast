@@ -50,7 +50,7 @@ Codes currently in use:
 |---|---|---|
 | `bad_request` | 400 | The request is well-formed but semantically invalid, such as a reversed date range. |
 | `not_found` | 404 | The route or the requested record does not exist. |
-| `validation_error` | 422 | A query parameter failed validation. The message names each rejected field and the rule it broke, such as "City must be at least 2 characters long.", without repeating the rejected value. `details` keeps FastAPI's per-field list. |
+| `validation_error` | 422 | A query parameter or request body failed validation. The message names each rejected field and the rule it broke, such as "City must be at least 2 characters long.", without repeating the rejected value. A rejected list item is named by its field, not its position. `details` keeps FastAPI's per-field list. The journal also uses this code for its own rules, such as a time in the future. |
 | `internal_error` | 500 | An unexpected failure. Deliberately generic. |
 | `database_error` | 500 | Ingestion reached NOAA but could not save the result. Previously stored data is unchanged. |
 | `upstream_unavailable` | 502 | NOAA, Open-Meteo, or the geocoding service could not be reached. |
@@ -88,6 +88,10 @@ A request the page no longer wants, such as a search replaced by a newer one or 
 | GET | `/api/locations/recent` | Recently searched places with their latest check |
 | GET | `/api/locations/{id}/forecasts` | One place's saved forecast checks |
 | DELETE | `/api/locations` | Clear the whole search history |
+| POST | `/api/journal/entries` | Record an observation and compare it with AstroCast |
+| GET | `/api/journal/entries` | Journal entries, latest observation first |
+| DELETE | `/api/journal/entries/{id}` | Delete one journal entry |
+| GET | `/api/journal/accuracy` | AstroCast's accuracy against the journal |
 | GET | `/apod` | NASA Astronomy Picture of the Day |
 | GET | `/api/space-weather/current` | Newest stored Kp observation |
 | GET | `/api/space-weather/risk` | Deterministic risk assessment |
@@ -217,6 +221,154 @@ Snapshots go with their places through the foreign key's `ON DELETE CASCADE`. Th
 ### `GET /apod`
 
 NASA Astronomy Picture of the Day. Returns 502 when NASA fails, which is common with the shared `DEMO_KEY`.
+
+## Observation Journal
+
+Observers record how the sky actually looked at a place and time. Each entry is saved beside two numbers AstroCast gave for the same hour, which is how AstroCast measures its own accuracy:
+
+| Comparison | Where it comes from | What it tests |
+|---|---|---|
+| `forecast` | The latest forecast saved to the search history **before** the observation whose night included the observed hour. `null` when no search covered it. | The product as people use it: weather-forecast error and scoring rules together |
+| `rescored` | The same scoring rules applied to the latest Open-Meteo data for that hour, fetched when the entry is saved | The scoring rules alone, without the forecast's own error |
+
+Both are frozen on the entry when it is saved, with `scoring_version` naming the rules that produced them (currently `weather-1`). A later search never changes what an entry is compared with.
+
+The journal is separate from the search history: each entry keeps its own copy of the place, so clearing the history leaves the journal intact. There are no user accounts. The journal is shared by everyone using the backend, and deleting an entry is **not authenticated**.
+
+Every journal route returns 503 `service_unavailable` when the database cannot be reached.
+
+### `POST /api/journal/entries`
+
+```json
+{
+  "city": "Denver",
+  "observed_at": "2026-12-11T22:30",
+  "score": 40,
+  "limits": ["moon", "haze"]
+}
+```
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `city` | string | Yes | 2 to 100 characters. The first geocoding match is used, as for `/forecast`. |
+| `observed_at` | string | Yes | Local date and time at the place, `YYYY-MM-DDTHH:MM`, with no offset. No more than 15 minutes in the future and at most 30 days ago. |
+| `score` | int | One of `score` or `rating` | 0 to 100 |
+| `rating` | string | One of `score` or `rating` | `Excellent`, `Good`, `Okay`, `Poor`, or `Bad` |
+| `limits` | list | No | Any of `clouds`, `moon`, `haze`, `light_pollution`, `wind`, `dew_or_fog`. Repeats are dropped. |
+
+A score is given its rating with the same bands AstroCast uses (Excellent 80 and up, Good 60, Okay 40, Poor 20), so both sides of the comparison use one scale.
+
+**Matching rules.**
+
+- The local time is converted to UTC in the place's time zone. A time that a daylight-saving change skips or repeats is read as its first occurrence.
+- The observation is compared at the nearest whole hour: 22:29 becomes 22:00, and 22:30 becomes 23:00.
+- `forecast` searches up to 50 saved forecasts of that place fetched before the observation, newest first, and uses the first one whose hourly night includes that hour.
+- `rescored` asks Open-Meteo for as many past days as the observation needs, and scores that hour with the rules in `backend/services/scoring_service.py`.
+
+Returns 201 with the saved entry:
+
+```json
+{
+  "id": 12,
+  "place": {
+    "name": "Denver",
+    "region": "Colorado",
+    "country": "United States",
+    "latitude": 39.739236,
+    "longitude": -104.984862,
+    "timezone": "America/Denver"
+  },
+  "observed_at": "2026-12-12T05:30:00Z",
+  "observed_local_time": "2026-12-11T22:30",
+  "observed_hour": "2026-12-11T23:00",
+  "score": 40,
+  "rating": "Okay",
+  "limits": ["moon", "haze"],
+  "forecast": {
+    "score": 90,
+    "rating": "Excellent",
+    "retrieved_at": "2026-12-11T20:00:00Z",
+    "conditions": {
+      "cloud_cover_percent": 10,
+      "precipitation_probability_percent": 0,
+      "temperature_f": 30,
+      "wind_speed_mph": 5,
+      "visibility_miles": 15
+    },
+    "rating_steps": -2,
+    "score_difference": -50
+  },
+  "rescored": { "...": "the same shape, retrieved when the entry was saved" },
+  "scoring_version": "weather-1",
+  "created_at": "2026-12-12T06:00:00Z"
+}
+```
+
+`rating_steps` is the observer's rating minus AstroCast's, counted in rating bands, so **a negative number means AstroCast was too optimistic**. `score_difference` is the observer's score minus AstroCast's, and is `null` when the observer gave a rating instead of a number.
+
+| Failure | Response |
+|---|---|
+| A field breaks its rule, both or neither of `score` and `rating`, an unreadable time, a time in the future, or more than 30 days ago | 422 `validation_error` |
+| The city matches nothing | 404 `not_found` |
+| Open-Meteo cannot be reached | 502 `upstream_unavailable` |
+| The database cannot be reached | 503 `service_unavailable` |
+
+Nothing is saved when any step fails. Checks that need no network run first, and Open-Meteo is called before the database is touched.
+
+### `GET /api/journal/entries`
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `limit` | int | 1–100, default 20 |
+| `offset` | int | 0 or more, default 0 |
+
+One page of entries, latest observation first, as `total` (every entry), `count` (this page), and `entries`, each shaped like the response above.
+
+### `DELETE /api/journal/entries/{entry_id}`
+
+Deletes one entry and returns `{"deleted_id": 12}`. Returns 404 `not_found` for an id that does not exist. This cannot be undone.
+
+### `GET /api/journal/accuracy`
+
+AstroCast's accuracy for entries scored under the current rules. Entries saved under an earlier `scoring_version` are left out, so a change to the formula starts a fresh measurement.
+
+```json
+{
+  "scoring_version": "weather-1",
+  "entries": 14,
+  "comparisons": [
+    {
+      "source": "forecast",
+      "compared": 9,
+      "same_rating": 4,
+      "within_one_rating": 7,
+      "too_optimistic": 4,
+      "too_pessimistic": 1,
+      "scored": 6,
+      "mean_difference": -8.5,
+      "mean_absolute_difference": 14.2,
+      "optimistic_limits": [
+        { "limit": "clouds", "count": 3 },
+        { "limit": "moon", "count": 2 }
+      ]
+    },
+    { "source": "rescored", "...": "the same fields" }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `compared` | Entries that have this comparison |
+| `same_rating` | Entries where the observer's rating matched AstroCast's |
+| `within_one_rating` | Entries no more than one rating apart, including exact matches |
+| `too_optimistic`, `too_pessimistic` | Entries where AstroCast rated the sky better, or worse, than the observer |
+| `scored` | Entries where the observer gave a number; only these are averaged |
+| `mean_difference` | Average of observer minus AstroCast. Negative means AstroCast runs optimistic. `null` when `scored` is 0. |
+| `mean_absolute_difference` | Average size of the miss, in points |
+| `optimistic_limits` | What observers named when AstroCast was too optimistic, most often first |
+
+A miss blamed on clouds in `forecast` but not in `rescored` points at the weather forecast. A miss blamed on the Moon in both points at the scoring rules, which do not yet include the Moon.
 
 ## Space Weather
 

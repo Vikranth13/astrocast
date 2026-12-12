@@ -2,6 +2,11 @@
 # hours at or above it.
 GOOD_SCORE_THRESHOLD = 60
 
+# Names the rules below. The observation journal stores it beside every
+# score it compares, so accuracy can be reported per version. Change it
+# whenever a weight, threshold, or input changes.
+SCORING_VERSION = "weather-1"
+
 
 def build_factor(
     factor: str,

@@ -1,0 +1,26 @@
+meta {
+  name: 422 - journal score and rating
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/journal/entries
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "city": "Denver",
+    "observed_at": "2026-12-11T22:30",
+    "score": 70,
+    "rating": "Good"
+  }
+}
+
+docs {
+  Expect 422 with code validation_error and the message
+  "Give either a score from 0 to 100 or a rating, not
+  both." No lookup is made.
+}
