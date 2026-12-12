@@ -58,6 +58,20 @@ vi.mock(
 );
 
 vi.mock(
+  "./api/journalApi",
+  () => {
+    const pending = () => new Promise(() => {});
+
+    return {
+      addJournalEntry: vi.fn(pending),
+      deleteJournalEntry: vi.fn(pending),
+      getJournalAccuracy: vi.fn(pending),
+      listJournalEntries: vi.fn(pending),
+    };
+  }
+);
+
+vi.mock(
   "./api/spaceWeatherApi",
   () => {
     const pending = () => new Promise(() => {});
@@ -159,6 +173,35 @@ describe(
             {
               level: 1,
               name: "Alerts",
+            }
+          )
+        ).toBeInTheDocument();
+      }
+    );
+
+
+    it(
+      "opens the observation journal from the navigation",
+      async () => {
+        const user = userEvent.setup();
+
+        renderAt("/");
+
+        await user.click(
+          within(getPrimaryNav()).getByRole(
+            "link",
+            {
+              name: "Journal",
+            }
+          )
+        );
+
+        expect(
+          await screen.findByRole(
+            "heading",
+            {
+              level: 1,
+              name: "Observation Journal",
             }
           )
         ).toBeInTheDocument();

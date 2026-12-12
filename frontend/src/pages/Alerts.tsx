@@ -17,7 +17,6 @@ import type {
 
 import AlertFilters from "../components/alerts/AlertFilters";
 import AlertListItem from "../components/alerts/AlertListItem";
-import AlertPager from "../components/alerts/AlertPager";
 
 import {
   ALERT_FILTER_PARAMS,
@@ -33,6 +32,7 @@ import EmptyState from "../components/ui/EmptyState";
 import ErrorState from "../components/ui/ErrorState";
 import LoadingState from "../components/ui/LoadingState";
 import PageSection from "../components/ui/PageSection";
+import Pager from "../components/ui/Pager";
 
 import {
   useApiResource,
@@ -116,7 +116,8 @@ function AlertResults({
       </ul>
 
       {pageCount > 1 && (
-        <AlertPager
+        <Pager
+          ariaLabel="Alert pages"
           page={page}
           pageCount={pageCount}
           searchForPage={searchForPage}

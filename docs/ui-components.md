@@ -160,6 +160,37 @@ A thin bar for a value from 0 to 100.
 A meter is `aria-hidden`. It always sits beside the number it draws, so assistive technology
 reads the number once rather than twice.
 
+### ConfirmAction
+
+A button that asks before doing something that cannot be undone. Pressing it shows a question
+with a confirm button and Cancel, and focus moves to Cancel, so pressing Enter by habit does
+nothing harmful. A failure keeps the question open and shows the error beside it.
+
+| Prop | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `triggerLabel` | `string` | yes | The first button, such as "Delete". |
+| `triggerAriaLabel` | `string` | no | Names what the button acts on when several share one label. |
+| `groupLabel` | `string` | yes | Names the question for screen readers. |
+| `prompt` | `ReactNode` | yes | The question itself. |
+| `confirmLabel`, `busyLabel` | `string` | yes | The confirm button, and its text while running. |
+| `fallbackErrorMessage` | `string` | yes | Shown when the failure has no message of its own. |
+| `onConfirm` | `() => Promise<void>` | yes | Rejecting keeps the question open. |
+
+Used by Clear history on Observe Tonight and by Delete on each journal entry.
+
+### Pager
+
+Previous and Next links around "Page x of y", for lists paged by the address bar.
+
+| Prop | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `ariaLabel` | `string` | yes | Names the navigation landmark, such as "Alert pages". |
+| `page`, `pageCount` | `number` | yes | |
+| `searchForPage` | `(page: number) => string` | yes | Builds each link's query string, keeping the page's other parameters. |
+
+A missing link is replaced by a placeholder of the same width, so Next does not jump on the
+first page. Used by Alerts and the Journal.
+
 ## Feature components built on the primitives
 
 These live beside the feature that owns them, but more than one page uses each.

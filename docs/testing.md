@@ -8,8 +8,8 @@ Current state:
 
 | Suite | Tests |
 | --- | --- |
-| Backend | 250 passing |
-| Frontend | 188 passing |
+| Backend | 323 passing |
+| Frontend | 239 passing |
 
 ## Backend Tests
 
@@ -29,6 +29,7 @@ Located under `backend/tests/`.
 | `test_api_routes.py` | FastAPI route behaviour and error mapping |
 | `test_forecast.py` | Tonight's hours across midnight, scoring every hour, the best window, the `/forecast` response schema, and forecasting while the database is down |
 | `test_forecast_history.py` | Snapshot saving and its one-hour refresh, recent searches, earlier checks, clearing the history, 503 without a database, and a failed save costing nothing but the history |
+| `test_journal.py` | Local observing times to UTC across daylight-saving changes, the nearest hour, the 30-day and 15-minute limits, exactly one of a score or a rating, matching the newest forecast saved before the observation, rescoring past hours with `past_days`, the signs of each difference, the accuracy figures, nothing saved when Open-Meteo fails, and every route's status codes |
 | `test_alert_paging.py` | Newest-first alert pages with an ID tie-break, and a `total` that applies the same filters as the page |
 | `test_trend_averages.py` | Hourly solar-wind averages cut in UTC with every hour present, the required start and window limit, and trend thresholds taken from the risk rules |
 
@@ -60,7 +61,7 @@ Backend tests use fake HTTP responses and FastAPI dependency overrides. They do 
 
 ## Frontend Tests
 
-Located under `frontend/src/`, beside the code they test. They cover the typed API clients (error parsing, cancellation, which errors can be retried), `useApiResource` (per-source states, caching, cancellation, retry), every page's loading, empty, error, and Try again states, alert filters and paging sent as backend query parameters, chart data and summaries, superseded and repeated searches, the search history, routing, and keyboard navigation.
+Located under `frontend/src/`, beside the code they test. They cover the typed API clients (error parsing, cancellation, which errors can be retried), `useApiResource` (per-source states, caching, cancellation, retry), every page's loading, empty, error, and Try again states, alert filters and paging sent as backend query parameters, chart data and summaries, superseded and repeated searches, the search history, the observation journal (the entry form, comparison wording, the accuracy table, and deleting after confirmation), routing, and keyboard navigation.
 
 `src/test/setup.ts` fails any test that calls `fetch` without stubbing it, so no frontend test can reach a real server.
 
@@ -167,3 +168,20 @@ Run each against a working frontend and watch every page:
 ### Phone width
 
 At 375 px, no page should scroll sideways. Check `document.documentElement.scrollWidth` against `clientWidth` on every page with real data loaded, because sample data is shorter than what NOAA and Open-Meteo return.
+
+## Observation Journal Checks
+
+Run against a backend on another port with its own throwaway database, so test entries never reach a real journal. Create it with `create database astrocast_journal_check`, run `alembic upgrade head` against it, and drop it afterwards.
+
+| Check | Expected |
+| --- | --- |
+| Search a city on Observe Tonight, then journal it a few minutes later | Both comparisons, the forecast showing when it was checked |
+| Journal the same city in the same minute as the search | No forecast comparison: the search finished after the stated time, so it was not made before the observation |
+| Journal last night, as a rating | Only the rescored comparison, unless a search covered that hour |
+| A time in the future for that city, or more than 30 days ago | The backend's message, no Try again |
+| An unknown city | "No location found for city: …", no Try again |
+| Open-Meteo unreachable (`OPEN_METEO_FORECAST_URL` at a dead port) | 502 with Try again; the form keeps its values, nothing is saved, and Try again saves the same entry once the service is back |
+| Database unreachable | Both the list and the accuracy summary show the journal's 503 message with Try again |
+| Delete | Asks first with focus on Cancel; the list and the summary reload |
+| Clear history on Observe Tonight | Every journal entry and its frozen forecast remain |
+| 375 px | No sideways scrolling; the accuracy table scrolls inside its own box |

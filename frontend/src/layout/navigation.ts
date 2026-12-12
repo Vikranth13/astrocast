@@ -15,6 +15,11 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   },
 
   {
+    path: "/journal",
+    label: "Journal",
+  },
+
+  {
     path: "/space-weather",
     label: "Space Weather",
   },

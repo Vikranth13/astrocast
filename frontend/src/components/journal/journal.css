@@ -1,0 +1,183 @@
+.journal-form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 640px;
+}
+
+.journal-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.journal-field label,
+.journal-fieldset legend {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.journal-fieldset {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.journal-fieldset legend {
+  padding: 0 var(--space-1);
+}
+
+.journal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.journal-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* App.css sizes every input like the city box. Radio buttons and
+   checkboxes keep their own small size. */
+.journal-choice input {
+  flex: none;
+  width: auto;
+  padding: 0;
+  accent-color: var(--color-accent);
+}
+
+.journal-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.journal-score input {
+  flex: none;
+  width: 7rem;
+}
+
+.journal-score-rating {
+  color: var(--color-text-muted);
+}
+
+.journal-save {
+  justify-self: start;
+}
+
+.journal-entries {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal-entry {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.journal-entry-header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.journal-entry-place {
+  color: var(--color-text-heading);
+  font-weight: 600;
+}
+
+/* A date breaks at its hyphens otherwise, leaving "2026-" on one line. */
+.journal-time {
+  white-space: nowrap;
+}
+
+.journal-entry-observed {
+  margin: 0;
+}
+
+.journal-comparisons {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(240px, 1fr)
+  );
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.journal-comparisons > div {
+  min-width: 0;
+}
+
+.journal-comparisons dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+}
+
+.journal-astrocast-score {
+  color: var(--color-text-heading);
+}
+
+.journal-limits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal-table-scroll {
+  overflow-x: auto;
+}
+
+.journal-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.journal-table th,
+.journal-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.journal-table thead th {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.journal-table tbody th {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.journal-table-count {
+  display: block;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
+  .journal-save {
+    justify-self: stretch;
+  }
+}

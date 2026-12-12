@@ -90,6 +90,10 @@ Fixed during Week 5, outside the listed tasks:
 - [x] Recent searches made Observe Tonight scroll sideways on a phone. The entries are buttons, and buttons are set to one line in `App.css`. Found on Day 7, because the Day 5 checks used short sample data.
 - [x] The Dashboard keeps its city and last results when you move to another page and back. The navigation links return to the Dashboard's last address, and its cards show their cached responses at once while fresh ones load. A failed refresh shows the error instead of the cached data.
 
+## Brought Forward
+
+- [x] Observation journal, listed under Later until it was requested after Week 5. People record how the sky looked, as a score or a rating, and AstroCast compares it with the forecast it made beforehand and with a rescore of the same hour. A Journal page shows each comparison and an accuracy summary. This gives the scoring rules their first ground truth, so Week 6's changes can be measured against real observations, per scoring version.
+
 ## Should
 
 Quality improvements that must not delay required work.
@@ -118,6 +122,5 @@ Outside the current milestone.
 - User accounts, saved locations, notifications
 - AI summary layer over validated facts
 - Interactive sky maps
-- Observation journal
 - Mobile application
 - Partial-record ingestion, populating `failed_count`

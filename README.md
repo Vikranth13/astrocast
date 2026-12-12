@@ -71,13 +71,24 @@ The Dashboard, the Space Weather page, and Observe Tonight show this with its ob
 
 Every forecast is saved as a snapshot, at most one per place, forecast hour, and hour of checking. Observe Tonight lists recent searches and earlier checks of the same night, and has a Clear history option that asks for confirmation first. There are no user accounts, so the history is shared by everyone using the backend. A failed save never blocks the forecast.
 
+### Observation Journal
+
+The Journal page records how the sky actually looked, so AstroCast can measure its own accuracy. An entry gives the city, the local time of the observation (up to 30 days back), and either a score from 0 to 100 or one of AstroCast's five ratings. It can also say what limited the view: clouds, the Moon, haze, light pollution, wind, or dew or fog.
+
+Each entry is compared with two AstroCast numbers for the nearest hour:
+
+- **The forecast made before you observed.** The newest saved search of that place, made before the observation, that covers the hour. This measures AstroCast as people use it.
+- **Rescored afterwards.** Open-Meteo's latest data for that hour, scored when the entry is saved. This measures the scoring rules on their own, without forecast error.
+
+Both are frozen on the entry, together with the scoring rules' version, so later searches or Clear history never change them. The page summarises how often AstroCast matched observers' ratings, how far off its scores were and in which direction, and what observers blamed when it was too optimistic. There are no notes and no editing: a mistake is fixed by deleting the entry and adding it again.
+
 ### Astronomy Content
 
 The backend also includes an endpoint for NASA Astronomy Picture of the Day data.
 
 ### Multi-Page Frontend
 
-The React frontend has a Dashboard, Observe Tonight, Space Weather, Alerts with an alert detail view, Trends, Learn, and About, sharing one design system and a responsive layout with desktop and mobile navigation.
+The React frontend has a Dashboard, Observe Tonight, the observation Journal, Space Weather, Alerts with an alert detail view, Trends, Learn, and About, sharing one design system and a responsive layout with desktop and mobile navigation.
 
 Every page reads the live backend through typed API clients in `frontend/src/api/`; no page uses sample data. Each data source loads, fails, and retries on its own, so one failed source never blanks a page. A newer search cancels an older one still running, and failures that might succeed on a second attempt offer a Try again button. Routes and structure are in [docs/week-4-ui-structure.md](docs/week-4-ui-structure.md); the Week 5 state is in [docs/week-5-report.md](docs/week-5-report.md).
 
@@ -91,6 +102,7 @@ The current database schema contains:
 
 - `locations`
 - `forecast_snapshots`
+- `journal_entries`
 - `space_weather_alerts`
 - `space_weather_measurements`
 - `api_fetch_logs`
@@ -121,6 +133,7 @@ The backend test suite covers:
 - Upstream error mapping, and an unreachable database reported as 503 without internal detail
 - The forecast response: score factors, hourly readings, and the best window
 - Forecast snapshots and search history
+- The observation journal: local times across daylight-saving changes, the 30-day and future limits, matching the forecast made before an observation, rescoring past hours, and the accuracy figures
 - Alert paging and hourly solar-wind averages
 
 The frontend test suite covers:
@@ -130,6 +143,7 @@ The frontend test suite covers:
 - Per-source loading, error, and Try again states on every page
 - Superseded searches and repeated submissions on Observe Tonight
 - Recent searches, earlier checks, and clearing the history
+- The observation journal: the entry form's two ways to rate the sky, the accuracy table, comparison wording, and deleting an entry after confirmation
 - City forecast interaction, and preservation of space-weather data after a failed city search
 - Space-weather loading, error, and success states
 - Shared components, severity tone mapping, and UTC timestamp formatting
@@ -318,6 +332,7 @@ astrocast/
 |   |   `-- routes/
 |   |       |-- admin_ingestion.py
 |   |       |-- astronomy.py
+|   |       |-- journal.py
 |   |       |-- locations.py
 |   |       |-- observe.py
 |   |       |-- space_weather.py
@@ -328,6 +343,7 @@ astrocast/
 |   |   |-- api_fetch_log.py
 |   |   |-- base.py
 |   |   |-- forecast_snapshot.py
+|   |   |-- journal_entry.py
 |   |   |-- location.py
 |   |   |-- space_weather_alert.py
 |   |   `-- space_weather_measurement.py
@@ -338,6 +354,7 @@ astrocast/
 |   |-- schemas/
 |   |   |-- errors.py
 |   |   |-- ingestion.py
+|   |   |-- journal.py
 |   |   |-- noaa_alert.py
 |   |   |-- noaa_kp.py
 |   |   |-- noaa_solar_wind.py
@@ -348,6 +365,7 @@ astrocast/
 |   |-- repositories/
 |   |   |-- fetch_log_repository.py
 |   |   |-- forecast_snapshot_repository.py
+|   |   |-- journal_repository.py
 |   |   |-- location_repository.py
 |   |   |-- space_weather_alert_repository.py
 |   |   `-- space_weather_repository.py
@@ -355,6 +373,7 @@ astrocast/
 |   |   |-- astronomy_service.py
 |   |   |-- explanation_service.py
 |   |   |-- forecast_history_service.py
+|   |   |-- journal_service.py
 |   |   |-- noaa_ingestion_service.py
 |   |   |-- scoring_service.py
 |   |   |-- space_weather_risk_service.py
@@ -368,6 +387,7 @@ astrocast/
 |   |   |-- test_explanation_service.py
 |   |   |-- test_forecast.py
 |   |   |-- test_forecast_history.py
+|   |   |-- test_journal.py
 |   |   |-- test_noaa_alert_parser.py
 |   |   |-- test_noaa_client.py
 |   |   |-- test_noaa_ingestion_counters.py
@@ -414,12 +434,14 @@ astrocast/
 |   |   |   |-- types/
 |   |   |   |-- client.ts
 |   |   |   |-- historyApi.ts
+|   |   |   |-- journalApi.ts
 |   |   |   |-- observeApi.ts
 |   |   |   `-- spaceWeatherApi.ts
 |   |   |-- components/
 |   |   |   |-- ui/
 |   |   |   |-- alerts/
 |   |   |   |-- dashboard/
+|   |   |   |-- journal/
 |   |   |   |-- learn/
 |   |   |   |-- observe/
 |   |   |   |-- spaceWeather/
@@ -686,6 +708,10 @@ The administration endpoint is intended for local development and is not current
 | GET | `/api/locations/recent` | Lists recently searched places |
 | GET | `/api/locations/{id}/forecasts` | Lists saved forecasts for one place |
 | DELETE | `/api/locations` | Clears the search history |
+| POST | `/api/journal/entries` | Saves an observation and compares it with AstroCast |
+| GET | `/api/journal/entries` | Lists journal entries, latest observation first |
+| GET | `/api/journal/accuracy` | Summarises AstroCast's accuracy against observers |
+| DELETE | `/api/journal/entries/{id}` | Deletes one journal entry |
 | POST | `/api/admin/ingestion/noaa` | Runs NOAA Planetary K-index ingestion |
 | POST | `/api/admin/ingestion/noaa/alerts` | Runs NOAA alert ingestion |
 | POST | `/api/admin/ingestion/noaa/solar-wind` | Runs NOAA solar-wind ingestion |
@@ -916,6 +942,7 @@ Completed functionality includes:
 - Trend charts of stored NOAA data on a real time axis, with gaps shown as gaps, text summaries, and data tables
 - Hourly conditions, score breakdown, and best observing window from the backend
 - Forecast snapshots, recent searches, earlier checks, and clearing the history
+- Observation journal comparing what observers saw with AstroCast's forecast and with a rescore of the same hour, plus an accuracy summary
 - Independent loading, error, and Try again states per data source
 - Request cancellation for superseded searches and protection against repeated submissions
 - Learn page with concept cards and data-source limitations
@@ -931,6 +958,8 @@ Completed functionality includes:
 - Corrected NOAA measurements are skipped rather than updated. Corrected *alerts* are handled: a reissued notification supersedes the earlier version during parsing.
 - Space-weather output describes global geomagnetic activity, not a location-specific aurora forecast. Every explanation states this rather than implying otherwise.
 - Search history has no user accounts: it is shared by everyone using the backend, and the Clear history route is unauthenticated.
+- The observation journal is shared the same way, and deleting an entry is unauthenticated. Its accuracy figures are only as good as the entries people add.
+- The journal's "rescored afterwards" comparison uses Open-Meteo's model data for past hours, not weather-station measurements.
 - NASA APOD may fail when using the shared `DEMO_KEY`.
 - The frontend API base URL is currently configured for local development.
 - Tonight's hours and the best window are anchored to the first forecast day, so a search made late in the evening can include hours that have already passed.
